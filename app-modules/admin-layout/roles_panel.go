@@ -38,6 +38,43 @@ func activePermissions() []rpmodels.Permission {
 }
 
 // rolePermissionKeys maps role slug -> set of its permission keys.
+type roleRow struct {
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Rank        int    `json:"rank"`
+	Description string `json:"description"`
+	Permissions int    `json:"permissions"`
+}
+
+type permissionRow struct {
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Group string `json:"group"`
+}
+
+func text(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func roleRows(keys map[string]map[string]bool) []roleRow {
+	rows := []roleRow{}
+	for _, role := range activeRoles() {
+		rows = append(rows, roleRow{Slug: role.Slug, Name: role.Name, Rank: role.Rank, Description: text(role.Description), Permissions: len(keys[role.Slug])})
+	}
+	return rows
+}
+
+func permissionRows() []permissionRow {
+	rows := []permissionRow{}
+	for _, permission := range activePermissions() {
+		rows = append(rows, permissionRow{Key: permission.Key, Name: permission.Name, Group: permission.Group})
+	}
+	return rows
+}
+
 func rolePermissionKeys() map[string]map[string]bool {
 	type row struct {
 		Slug          string
@@ -62,21 +99,16 @@ func rolePermissionKeys() map[string]map[string]bool {
 func RolesOverview(ctx http.Context) http.Response {
 	assigned, _ := facades.DB().Table("role_user").Count()
 	exceptions, _ := facades.DB().Table("permission_user").Count()
-	return View(ctx, "admin::roles-overview", "Roles & permissions", []Crumb{{Label: "Roles & permissions"}}, map[string]any{
-		"tab": "overview", "roleCount": len(activeRoles()), "permissionCount": len(activePermissions()),
-		"assigned": assigned, "exceptions": exceptions, "unmapped": rolepermission.Unmapped(),
+	return Page(ctx, "admin/role-permissions/RolesOverviewPage", "Roles & permissions", []Crumb{{Label: "Roles & permissions"}}, map[string]any{
+		"tab": "overview", "role_count": len(activeRoles()), "permission_count": len(activePermissions()),
+		"assigned": assigned, "exceptions": exceptions, "unmapped": nonNil(rolepermission.Unmapped()),
 	})
 }
 
 // RolesIndex is GET /admin/role-permissions/roles.
 func RolesIndex(ctx http.Context) http.Response {
-	keys := rolePermissionKeys()
-	counts := map[string]int{}
-	for slug, set := range keys {
-		counts[slug] = len(set)
-	}
-	return View(ctx, "admin::roles-index", "Roles", []Crumb{panelCrumb, {Label: "Roles"}},
-		map[string]any{"tab": "roles", "roles": activeRoles(), "counts": counts})
+	return Page(ctx, "admin/role-permissions/RolesIndexPage", "Roles", []Crumb{panelCrumb, {Label: "Roles"}},
+		map[string]any{"tab": "roles", "roles": roleRows(rolePermissionKeys())})
 }
 
 // RoleShow is GET /admin/role-permissions/roles/{slug}.
@@ -87,56 +119,74 @@ func RoleShow(ctx http.Context) http.Response {
 		return NotFound(ctx)
 	}
 	granted := rolePermissionKeys()[slug]
-	var permissions []rpmodels.Permission
+	permissions := []string{}
 	for _, permission := range activePermissions() {
 		if granted[permission.Key] {
-			permissions = append(permissions, permission)
+			permissions = append(permissions, permission.Key)
 		}
 	}
 	var users []models.User
 	_ = facades.Orm().Query().Model(&models.User{}).Join("join role_user on role_user.user_id = users.id").
 		Where("role_user.role_id", role.ID).OrderBy("users.id").Find(&users)
-	return View(ctx, "admin::role-show", role.Name, []Crumb{panelCrumb, {Label: "Roles", Href: "/admin/role-permissions/roles"}, {Label: role.Name}},
-		map[string]any{"tab": "roles", "role": role, "permissions": permissions, "users": users})
+	people := []userRow{}
+	for _, user := range users {
+		people = append(people, toUserRow(user))
+	}
+	return Page(ctx, "admin/role-permissions/RoleShowPage", role.Name, []Crumb{panelCrumb, {Label: "Roles", Href: "/admin/role-permissions/roles"}, {Label: role.Name}},
+		map[string]any{"tab": "roles", "description": text(role.Description), "permissions": permissions, "users": people})
 }
 
 // PermissionsIndex is GET /admin/role-permissions/permissions.
 func PermissionsIndex(ctx http.Context) http.Response {
-	return View(ctx, "admin::permissions-index", "Permissions", []Crumb{panelCrumb, {Label: "Permissions"}},
-		map[string]any{"tab": "permissions", "permissions": activePermissions()})
+	return Page(ctx, "admin/role-permissions/PermissionsIndexPage", "Permissions", []Crumb{panelCrumb, {Label: "Permissions"}},
+		map[string]any{"tab": "permissions", "permissions": permissionRows()})
 }
 
 // Matrix is GET /admin/role-permissions/matrix: every permission against every role.
 func Matrix(ctx http.Context) http.Response {
-	return View(ctx, "admin::roles-matrix", "Permission matrix", []Crumb{panelCrumb, {Label: "Permission matrix"}},
-		map[string]any{"tab": "matrix", "roles": activeRoles(), "permissions": activePermissions(), "keys": rolePermissionKeys()})
+	keys := rolePermissionKeys()
+	granted := map[string][]string{}
+	for slug, set := range keys {
+		list := []string{}
+		for key := range set {
+			list = append(list, key)
+		}
+		sort.Strings(list)
+		granted[slug] = list
+	}
+	return Page(ctx, "admin/role-permissions/PermissionMatrixPage", "Permission matrix", []Crumb{panelCrumb, {Label: "Permission matrix"}},
+		map[string]any{"tab": "matrix", "roles": roleRows(keys), "permissions": permissionRows(), "granted": granted})
 }
 
 // Assignments is GET /admin/role-permissions/users: who has which role, and direct exceptions.
 func Assignments(ctx http.Context) http.Response {
 	type row struct {
-		ID    uint
-		Name  string
-		Email string
-		Role  string
+		ID         uint     `json:"id"`
+		Name       string   `json:"name"`
+		Email      string   `json:"email"`
+		Role       string   `json:"role"`
+		Exceptions []string `json:"exceptions" gorm:"-"`
 	}
-	var rows []row
+	rows := []row{}
 	_ = facades.DB().Table("users").Join("join role_user on role_user.user_id = users.id").
 		Join("join roles on roles.id = role_user.role_id").
 		Select("users.id as id", "users.name as name", "users.email as email", "roles.name as role").
 		OrderBy("roles.rank", "desc").Get(&rows)
-	exceptions := map[uint][]string{}
-	for _, item := range rows {
-		exceptions[item.ID] = exceptionKeys(item.ID)
+	for index := range rows {
+		rows[index].Exceptions = nonNil(exceptionKeys(rows[index].ID))
 	}
-	return View(ctx, "admin::roles-assignments", "User assignments", []Crumb{panelCrumb, {Label: "User assignments"}},
-		map[string]any{"tab": "users", "rows": rows, "exceptions": exceptions})
+	return Page(ctx, "admin/role-permissions/RoleAssignmentsPage", "User assignments", []Crumb{panelCrumb, {Label: "User assignments"}},
+		map[string]any{"tab": "users", "rows": rows})
 }
 
 // BackendLinks is GET /admin/role-permissions/links: every admin route and the permission it needs.
 func BackendLinks(ctx http.Context) http.Response {
-	return View(ctx, "admin::roles-links", "Backend links", []Crumb{panelCrumb, {Label: "Backend links"}},
-		map[string]any{"tab": "links", "routes": rolepermission.Declared(), "unmapped": rolepermission.Unmapped()})
+	routes := []map[string]string{}
+	for _, declared := range rolepermission.Declared() {
+		routes = append(routes, map[string]string{"route": declared[0], "permission": declared[1]})
+	}
+	return Page(ctx, "admin/role-permissions/BackendLinksPage", "Backend links", []Crumb{panelCrumb, {Label: "Backend links"}},
+		map[string]any{"tab": "links", "routes": routes, "unmapped": nonNil(rolepermission.Unmapped())})
 }
 
 // SyncRoles is POST /admin/role-permissions/sync (roles.sync): the same as role-permission:sync.

@@ -9,7 +9,6 @@ import (
 	"github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/contracts/route"
 
-	adminlayout "goravel/app-modules/admin-layout"
 	"goravel/app-modules/auth"
 	"goravel/app-modules/media/migrations"
 	rolepermission "goravel/app-modules/role-permission"
@@ -28,7 +27,7 @@ func (m *Module) Migrations() []schema.Migration {
 }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
-	return []modular.MenuItem{{Section: "Content", Label: "Media", Href: "/admin/media", Permission: "media.view", Icon: "▣", Order: 2}}
+	return []modular.MenuItem{{Section: "Content", Label: "Media", Href: "/admin/media", Permission: "media.view", Icon: "image", Order: 2}}
 }
 
 func (m *Module) Routes() {
@@ -56,8 +55,4 @@ func (m *Module) Routes() {
 		admin.Post("/media", "media.manage", AdminUpload)
 		admin.Post("/media/{id}/delete", "media.manage", AdminDelete)
 	})
-}
-
-func adminView(ctx http.Context, name, title string, values map[string]any) http.Response {
-	return adminlayout.View(ctx, name, title, []adminlayout.Crumb{{Label: title}}, values)
 }

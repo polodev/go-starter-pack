@@ -7,6 +7,7 @@ import (
 
 	"github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/contracts/route"
+	inertiamiddleware "github.com/goravel/inertia/middleware"
 
 	"goravel/app-modules/auth"
 	"goravel/app/web"
@@ -43,10 +44,13 @@ func (a *AdminRouter) Post(path, permission string, handler http.HandlerFunc) {
 	a.router.Post(a.add("POST", path, permission), handler)
 }
 
-// Admin registers backend routes: signed in, verified email, and the declared permission for each route.
+// Admin registers backend routes: signed in, verified email, and the declared permission for each route. The admin
+// screens are Inertia pages, so the group also runs the Inertia middleware: it puts flashed validation errors into
+// props.errors and makes the browser reload fully when the front-end build has changed.
 func Admin(register func(admin *AdminRouter)) {
 	web.Group(func(router route.Router) {
-		router.Prefix("/admin").Middleware(&auth.Authenticate{}, &auth.Verified{}, &Authorize{}).Group(func(group route.Router) {
+		router.Prefix("/admin").Middleware(&auth.Authenticate{}, &auth.Verified{}, &Authorize{},
+			inertiamiddleware.Handle(inertiamiddleware.Options{})).Group(func(group route.Router) {
 			register(&AdminRouter{router: group})
 		})
 	})

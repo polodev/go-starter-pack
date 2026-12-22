@@ -20,8 +20,7 @@ import (
 // Module registers the history table, the tracking of every job, the screens and the purge command.
 type Module struct{}
 
-func (m *Module) Name() string      { return "queue-watcher" }
-func (m *Module) ViewsPath() string { return "app-modules/queue-watcher/resources/views" }
+func (m *Module) Name() string { return "queue-watcher" }
 
 func (m *Module) Migrations() []schema.Migration {
 	return []schema.Migration{&migrations.M20261102110000CreateQueueJobsTable{}}
@@ -37,7 +36,7 @@ func (m *Module) Schedule() []contractsschedule.Event {
 }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
-	return []modular.MenuItem{{Section: "System", Label: "Queue monitor", Href: Base, Permission: "queue.view", Icon: "⇄", Order: 2}}
+	return []modular.MenuItem{{Section: "System", Label: "Queue monitor", Href: Base, Permission: "queue.view", Icon: "list-checks", Order: 2}}
 }
 
 func (m *Module) Routes() {

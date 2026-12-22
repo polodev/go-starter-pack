@@ -41,14 +41,39 @@ func Index(ctx http.Context) http.Response {
 	_ = query.Paginate(page, perPage, &entries, &total)
 	var logNames []string
 	_ = facades.Orm().Query().Model(&models.Activity{}).Distinct("log_name").WhereNotNull("log_name").Pluck("log_name", &logNames)
-	pages := int((total + perPage - 1) / perPage)
-	next := 0
-	if page < pages {
-		next = page + 1
+	rows := make([]entryRow, 0, len(entries))
+	for _, entry := range entries {
+		rows = append(rows, toRow(entry))
 	}
-	return adminlayout.View(ctx, "activity-log::index", "Activity logs", []adminlayout.Crumb{{Label: "Activity logs"}}, map[string]any{
-		"entries": entries, "filters": filters, "logNames": logNames, "total": total, "page": page, "prev": page - 1, "next": next,
+	if logNames == nil {
+		logNames = []string{}
+	}
+	return adminlayout.Page(ctx, "admin/activity-logs/ActivityLogsIndexPage", "Activity logs", []adminlayout.Crumb{{Label: "Activity logs"}}, map[string]any{
+		"entries": rows, "filters": filters, "log_names": logNames, "pagination": adminlayout.Paginate(page, perPage, total),
+		"retention_days": RetentionDays(),
 	})
+}
+
+// entryRow is one activity entry for the admin screens; properties are sent only on the show page.
+type entryRow struct {
+	ID          uint   `json:"id"`
+	CreatedAt   string `json:"created_at"`
+	LogName     string `json:"log_name"`
+	Event       string `json:"event"`
+	Description string `json:"description"`
+	SubjectType string `json:"subject_type"`
+	SubjectID   string `json:"subject_id"`
+	CauserID    string `json:"causer_id"`
+}
+
+func toRow(entry models.Activity) entryRow {
+	created := ""
+	if entry.CreatedAt != nil {
+		created = entry.CreatedAt.ToDateTimeString()
+	}
+	return entryRow{ID: entry.ID, CreatedAt: created, LogName: models.Value(entry.LogName), Event: models.Value(entry.Event),
+		Description: entry.Description, SubjectType: models.Value(entry.SubjectType), SubjectID: models.Value(entry.SubjectID),
+		CauserID: models.Value(entry.CauserID)}
 }
 
 func find(ctx http.Context) (models.Activity, bool) {
@@ -66,9 +91,13 @@ func Show(ctx http.Context) http.Response {
 	if !ok {
 		return adminlayout.NotFound(ctx)
 	}
-	return adminlayout.View(ctx, "activity-log::show", "Activity "+strconv.Itoa(int(entry.ID)),
+	changes := []map[string]string{}
+	for _, change := range entry.Changes() {
+		changes = append(changes, map[string]string{"field": change.Field, "old": change.Old, "new": change.New})
+	}
+	return adminlayout.Page(ctx, "admin/activity-logs/ActivityLogShowPage", "Activity "+strconv.Itoa(int(entry.ID)),
 		[]adminlayout.Crumb{{Label: "Activity logs", Href: "/admin/activity-logs"}, {Label: strconv.Itoa(int(entry.ID))}},
-		map[string]any{"entry": entry, "changes": entry.Changes(), "properties": entry.PrettyProperties()})
+		map[string]any{"entry": toRow(entry), "changes": changes, "properties": entry.PrettyProperties()})
 }
 
 // Delete is POST /admin/activity-logs/{id}/delete (activity_logs.manage).

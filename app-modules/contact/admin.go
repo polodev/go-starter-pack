@@ -35,14 +35,45 @@ func AdminIndex(ctx http.Context) http.Response {
 	page := adminlayout.PageParam(ctx)
 	_ = query.Paginate(page, perPage, &messages, &total)
 	waiting, _ := facades.Orm().Query().Model(&models.Contact{}).Where("status", models.StatusNew).Count()
-	pages := int((total + perPage - 1) / perPage)
-	next := 0
-	if page < pages {
-		next = page + 1
+	rows := make([]messageRow, 0, len(messages))
+	for _, message := range messages {
+		rows = append(rows, toRow(message, false))
 	}
-	return adminlayout.View(ctx, "contact::admin-index", "Contact messages", []adminlayout.Crumb{{Label: "Contact messages"}},
-		map[string]any{"messages": messages, "filters": filters, "statuses": models.Statuses, "total": total, "waiting": waiting,
-			"page": page, "prev": page - 1, "next": next})
+	return adminlayout.Page(ctx, "admin/contacts/ContactsIndexPage", "Contact messages", []adminlayout.Crumb{{Label: "Contact messages"}},
+		map[string]any{"messages": rows, "filters": filters, "statuses": models.Statuses, "waiting": waiting,
+			"pagination": adminlayout.Paginate(page, perPage, total)})
+}
+
+// messageRow is a contact message for the admin screens; the text and sender address only on the show page.
+type messageRow struct {
+	ID        uint   `json:"id"`
+	CreatedAt string `json:"created_at"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	Subject   string `json:"subject"`
+	Locale    string `json:"locale"`
+	Status    string `json:"status"`
+	RepliedAt string `json:"replied_at"`
+	Message   string `json:"message,omitempty"`
+	IPAddress string `json:"ip_address,omitempty"`
+}
+
+func toRow(message models.Contact, full bool) messageRow {
+	row := messageRow{ID: message.ID, Name: message.Name, Email: message.Email, Subject: message.SubjectText(),
+		Locale: message.Locale, Status: message.Status}
+	if message.CreatedAt != nil {
+		row.CreatedAt = message.CreatedAt.ToDateTimeString()
+	}
+	if message.RepliedAt != nil {
+		row.RepliedAt = message.RepliedAt.Format("2006-01-02 15:04")
+	}
+	if full {
+		row.Message = message.Message
+		if message.IPAddress != nil {
+			row.IPAddress = *message.IPAddress
+		}
+	}
+	return row
 }
 
 func find(ctx http.Context) (models.Contact, bool) {
@@ -66,9 +97,9 @@ func AdminShow(ctx http.Context) http.Response {
 		subject = facades.Config().GetString("app.name")
 	}
 	reply := "mailto:" + message.Email + "?subject=" + url.PathEscape("Re: "+subject)
-	return adminlayout.View(ctx, "contact::admin-show", "Message "+id,
+	return adminlayout.Page(ctx, "admin/contacts/ContactShowPage", "Message "+id,
 		[]adminlayout.Crumb{{Label: "Contact messages", Href: "/admin/contacts"}, {Label: id}},
-		map[string]any{"message": message, "statuses": models.Statuses, "replyLink": reply})
+		map[string]any{"message": toRow(message, true), "statuses": models.Statuses, "reply_link": reply})
 }
 
 // AdminStatus is POST /admin/contacts/{id}/status (contacts.manage): new or replied.

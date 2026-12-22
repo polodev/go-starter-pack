@@ -19,8 +19,7 @@ import (
 // Module registers the table, the screens, the clean command and its schedule.
 type Module struct{}
 
-func (m *Module) Name() string      { return "activity-log" }
-func (m *Module) ViewsPath() string { return "app-modules/activity-log/resources/views" }
+func (m *Module) Name() string { return "activity-log" }
 
 func (m *Module) Migrations() []schema.Migration {
 	return []schema.Migration{&migrations.M20261101160000CreateActivityLogTable{}}
@@ -33,7 +32,7 @@ func (m *Module) Schedule() []contractsschedule.Event {
 }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
-	return []modular.MenuItem{{Section: "System", Label: "Activity logs", Href: "/admin/activity-logs", Permission: "activity_logs.view", Icon: "☰", Order: 1}}
+	return []modular.MenuItem{{Section: "System", Label: "Activity logs", Href: "/admin/activity-logs", Permission: "activity_logs.view", Icon: "history", Order: 1}}
 }
 
 func (m *Module) Routes() {

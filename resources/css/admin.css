@@ -1,0 +1,118 @@
+/* The only stylesheet of the Inertia admin panel (tutorial 34): Tailwind 4 + the shadcn/ui theme variables,
+   coloured with the starter's brand (navy, amber, emerald, cloud, coral from tailwind.config.js).
+   Pages use the tokens (bg-primary, text-muted-foreground, ...), never raw colours. */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --brand-navy: #1a3c5e;
+  --brand-amber: #e8a020;
+  --brand-emerald: #27a06e;
+  --brand-cloud: #f5f7fa;
+  --brand-coral: #e84b4b;
+
+  --radius: 0.625rem;
+  --background: var(--brand-cloud);
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: var(--brand-navy);
+  --primary-foreground: #ffffff;
+  --secondary: #e8eef5;
+  --secondary-foreground: var(--brand-navy);
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #fdf3e0;
+  --accent-foreground: var(--brand-navy);
+  --destructive: var(--brand-coral);
+  --success: var(--brand-emerald);
+  --warning: #b7791f;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: var(--brand-amber);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: var(--brand-navy);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: var(--brand-navy);
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: var(--brand-amber);
+}
+
+.dark {
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --card: #111a2b;
+  --card-foreground: #e2e8f0;
+  --popover: #111a2b;
+  --popover-foreground: #e2e8f0;
+  --primary: var(--brand-amber);
+  --primary-foreground: #0b1220;
+  --secondary: #1a2a40;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1a2a40;
+  --accent-foreground: #f8fafc;
+  --destructive: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --border: #1e293b;
+  --input: #334155;
+  --ring: var(--brand-amber);
+  --sidebar: #0f172a;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: var(--brand-amber);
+  --sidebar-primary-foreground: #0b1220;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #f8fafc;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: var(--brand-amber);
+}
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Hind Siliguri", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground; }
+}

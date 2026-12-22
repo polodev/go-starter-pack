@@ -13,5 +13,5 @@ Templates: `site::header`, `site::footer`, `site::home`, `site::error`. Pages of
 cookie, then `Accept-Language` (English, Bangla).
 
 The theme switch (dark or light, saved in `localStorage`) is `public/js/theme.js`, loaded in `<head>` by both
-`site::header` and `admin::header`; a button with `data-theme-toggle` flips it. It is a file, not an inline script,
+`site::header` and the admin's Inertia root view (`resources/inertia/root.gohtml`); a button with `data-theme-toggle` flips it. It is a file, not an inline script,
 because the Content-Security-Policy allows scripts from this site only (tutorial 30).

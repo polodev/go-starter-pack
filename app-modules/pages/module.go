@@ -27,7 +27,7 @@ func (m *Module) Migrations() []schema.Migration {
 func (m *Module) Seeders() []seeder.Seeder { return []seeder.Seeder{&PagesSeeder{}} }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
-	return []modular.MenuItem{{Section: "Content", Label: "Pages", Href: "/admin/pages", Permission: "pages.view", Icon: "❏", Order: 1}}
+	return []modular.MenuItem{{Section: "Content", Label: "Pages", Href: "/admin/pages", Permission: "pages.view", Icon: "file-text", Order: 1}}
 }
 
 func (m *Module) Routes() {

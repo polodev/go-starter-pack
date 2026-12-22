@@ -1,5 +1,5 @@
 <!-- nav:start -->
-**Tutorial 30 of 33** | [Index](00-index.md) | [Previous: 29 Bilingual pages](29-bilingual-pages.md) | [Next: 31 Queue monitor](31-queue-monitor.md)
+**Tutorial 30 of 34** | [Index](00-index.md) | [Previous: 29 Bilingual pages](29-bilingual-pages.md) | [Next: 31 Queue monitor](31-queue-monitor.md)
 
 <details><summary>Jump to any tutorial</summary>
 
@@ -37,6 +37,7 @@
 31. [Queue monitor](31-queue-monitor.md)  
 32. [Contact form](32-contact-form.md)  
 33. [Sign in with Google](33-sign-in-with-google.md)  
+34. [The admin with Inertia, React and shadcn/ui](34-inertia-admin.md)  
 
 </details>
 <!-- nav:end -->
@@ -51,7 +52,7 @@ In Laravel you would add a package or set them in Nginx; here one global middlew
 
 | Header | Value | What it stops |
 |---|---|---|
-| `Content-Security-Policy` | scripts, styles and fonts from this site only; pictures also from https; no framing | injected scripts (XSS) running in the page |
+| `Content-Security-Policy` | scripts and fonts from this site only, styles from this site plus runtime inline styles; pictures also from https; no framing | injected scripts (XSS) running in the page |
 | `X-Frame-Options` | `DENY` | clickjacking (your page inside someone else's frame) |
 | `X-Content-Type-Options` | `nosniff` | a browser treating an upload as a script |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | full URLs (with tokens) leaking to other sites |
@@ -81,7 +82,10 @@ browser. That is the point (an injected script is ignored too), but it means:
   `<button data-theme-toggle>` in `site::header`, handled in `public/js/theme.js`.
 
 `tests/feature/security_headers_test.go` opens the public pages and the admin screens and fails when one has an
-inline script or event handler, so you hear about it in the test run, not from a broken button.
+inline script or event handler, so you hear about it in the test run, not from a broken button. The admin's Inertia
+page object is a `<script type="application/json">` data block: the browser never runs it, so the test skips it.
+Styles allow `'unsafe-inline'` only because the admin's React (Radix) components set positions at runtime; templates
+still keep their styles in classes.
 
 ## Settings (.env)
 

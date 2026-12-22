@@ -65,7 +65,7 @@ type MenuItem struct {
 	Label      string
 	Href       string
 	Permission string
-	Icon       string // Font Awesome classes
+	Icon       string // a lucide icon name ("users"); resources/js/components/admin/MenuIcon.tsx maps it
 	Order      int
 }
 

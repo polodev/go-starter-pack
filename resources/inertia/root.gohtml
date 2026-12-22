@@ -1,0 +1,19 @@
+{{- /* The one HTML document every Inertia (admin) page is rendered into. Values come from the "document" prop set
+       by app-modules/admin-layout/inertia.go. The page object sits in a non-executable JSON script, so the
+       Content-Security-Policy keeps scripts to this site only. */ -}}
+{{- $document := index .page.Props "document" -}}
+<!doctype html>
+<html lang="{{ index $document "lang" }}" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ index $document "csrf_token" }}">
+  <title data-inertia>{{ index $document "title" }}</title>
+  <script src="/public/js/theme.js"></script>
+  {{ vite "resources/js/app.tsx" }}
+</head>
+<body class="h-full antialiased">
+  <script data-page="app" type="application/json">{{ marshal .page }}</script>
+  <div id="app" class="h-full"></div>
+</body>
+</html>

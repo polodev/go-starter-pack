@@ -33,9 +33,47 @@ func Index(ctx http.Context) http.Response {
 	_ = query.Paginate(adminlayout.PageParam(ctx), 50, &logs, &total)
 	var spent struct{ Total *float64 }
 	_ = facades.DB().Table("ai_api_logs").Select("SUM(cost) as total").Where("created_at >= ?", time.Now().UTC().AddDate(0, 0, -30)).First(&spent)
-	return adminlayout.View(ctx, "ai-service::index", "AI API logs", []adminlayout.Crumb{{Label: "AI API logs"}}, map[string]any{
-		"logs": logs, "filters": filters, "total": total, "hasSpent": spent.Total != nil, "spent": valueOf(spent.Total),
+	rows := make([]logRow, 0, len(logs))
+	for _, row := range logs {
+		rows = append(rows, toRow(row))
+	}
+	spentText := ""
+	if spent.Total != nil {
+		spentText = "$" + strconv.FormatFloat(valueOf(spent.Total), 'f', 4, 64)
+	}
+	page := adminlayout.PageParam(ctx)
+	return adminlayout.Page(ctx, "admin/ai-api-logs/AiApiLogsIndexPage", "AI API logs", []adminlayout.Crumb{{Label: "AI API logs"}}, map[string]any{
+		"logs": rows, "filters": filters, "spent": spentText, "pagination": adminlayout.Paginate(page, 50, total),
 	})
+}
+
+// logRow is one AI call for the admin screens. The prompt, reply and error go only to the show page.
+type logRow struct {
+	ID           uint   `json:"id"`
+	CreatedAt    string `json:"created_at"`
+	Kind         string `json:"kind"`
+	Provider     string `json:"provider"`
+	Model        string `json:"model"`
+	Purpose      string `json:"purpose"`
+	Status       string `json:"status"`
+	Sensitive    bool   `json:"sensitive"`
+	InputTokens  uint   `json:"input_tokens"`
+	OutputTokens uint   `json:"output_tokens"`
+	DurationMs   uint   `json:"duration_ms"`
+	Cost         string `json:"cost"`
+}
+
+func toRow(row models.AiApiLog) logRow {
+	created, cost := "", ""
+	if row.CreatedAt != nil {
+		created = row.CreatedAt.ToDateTimeString()
+	}
+	if row.Cost != nil {
+		cost = "$" + strconv.FormatFloat(*row.Cost, 'f', 6, 64)
+	}
+	return logRow{ID: row.ID, CreatedAt: created, Kind: row.Kind, Provider: row.Provider, Model: row.ModelName, Purpose: row.Purpose,
+		Status: row.Status, Sensitive: row.Sensitive, InputTokens: row.InputTokens, OutputTokens: row.OutputTokens,
+		DurationMs: row.DurationMs, Cost: cost}
 }
 
 func find(ctx http.Context) (models.AiApiLog, bool) {
@@ -53,9 +91,9 @@ func Show(ctx http.Context) http.Response {
 	if !ok {
 		return adminlayout.NotFound(ctx)
 	}
-	return adminlayout.View(ctx, "ai-service::show", "AI API log "+strconv.Itoa(int(row.ID)),
+	return adminlayout.Page(ctx, "admin/ai-api-logs/AiApiLogShowPage", "AI API log "+strconv.Itoa(int(row.ID)),
 		[]adminlayout.Crumb{{Label: "AI API logs", Href: "/admin/ai-api-logs"}, {Label: strconv.Itoa(int(row.ID))}},
-		map[string]any{"row": row, "hasCost": row.Cost != nil, "cost": valueOf(row.Cost), "prompt": models.Text(row.Prompt), "response": models.Text(row.Response), "error": models.Text(row.Error)})
+		map[string]any{"row": toRow(row), "prompt": models.Text(row.Prompt), "response": models.Text(row.Response), "error": models.Text(row.Error)})
 }
 
 // Delete is POST /admin/ai-api-logs/{id}/delete (ai_api_logs.manage).

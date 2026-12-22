@@ -1,8 +1,12 @@
-// Package adminlayout is the admin area: the shell (sidebar built from every module's menu and shown by
-// permission, breadcrumb), the dashboard, the user screens, and the roles and permissions panel.
+// Package adminlayout is the admin area, rendered with Inertia (React + shadcn/ui, resources/js): Page and the
+// shell props (sidebar built from every module's menu and shown by permission, breadcrumb, banner), the
+// dashboard, the user screens, and the roles and permissions panel. Public pages never use it: they stay Go
+// templates so search engines read real HTML.
 package adminlayout
 
 import (
+	"github.com/goravel/framework/contracts/database/seeder"
+
 	rolepermission "goravel/app-modules/role-permission"
 	"goravel/app/modular"
 )
@@ -10,14 +14,16 @@ import (
 // Module registers the admin routes (each declared with its permission) and the sidebar links.
 type Module struct{}
 
-func (m *Module) Name() string      { return "admin-layout" }
-func (m *Module) ViewsPath() string { return "app-modules/admin-layout/resources/views" }
+func (m *Module) Name() string { return "admin-layout" }
+
+// Seeders: the local-only demo sign-in (DemoUserSeeder).
+func (m *Module) Seeders() []seeder.Seeder { return []seeder.Seeder{&DemoUserSeeder{}} }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
 	return []modular.MenuItem{
-		{Section: "Overview", Label: "Dashboard", Href: "/admin", Permission: "dashboard.view", Icon: "▦", Order: 1},
-		{Section: "People and access", Label: "Users", Href: "/admin/users", Permission: "users.view", Icon: "☺", Order: 1},
-		{Section: "People and access", Label: "Roles & permissions", Href: "/admin/role-permissions", Permission: "roles.view", Icon: "⚿", Order: 2},
+		{Section: "Overview", Label: "Dashboard", Href: "/admin", Permission: "dashboard.view", Icon: "layout-dashboard", Order: 1},
+		{Section: "People and access", Label: "Users", Href: "/admin/users", Permission: "users.view", Icon: "users", Order: 1},
+		{Section: "People and access", Label: "Roles & permissions", Href: "/admin/role-permissions", Permission: "roles.view", Icon: "shield-check", Order: 2},
 	}
 }
 

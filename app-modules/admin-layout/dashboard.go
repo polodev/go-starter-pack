@@ -23,7 +23,7 @@ func Dashboard(ctx http.Context) http.Response {
 		}
 		return ""
 	}
-	return View(ctx, "admin::dashboard", "Dashboard", nil, map[string]any{
+	return Page(ctx, "admin/DashboardPage", "Dashboard", nil, map[string]any{
 		"stats": []map[string]any{
 			{"label": "Users", "value": users, "href": link("/admin/users", "users.view"), "testid": "stat-users"},
 			{"label": "Verified emails", "value": verified, "href": link("/admin/users", "users.view"), "testid": "stat-verified"},

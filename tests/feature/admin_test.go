@@ -80,16 +80,20 @@ func (s *AdminTestSuite) TestEachRoleSeesOnlyWhatItMay() {
 	newEmployee := s.signedIn("new@example.com")
 	dashboard, body := newEmployee.get("/admin")
 	dashboard.AssertStatus(200)
-	s.Contains(body, `data-testid="stat-users"`)
-	s.NotContains(body, `href="/admin/users"`, "the sidebar hides what they may not open")
+	page := inertia(s.T(), body)
+	s.Equal("admin/DashboardPage", page.Component)
+	s.Contains(page.JSON, `"testid":"stat-users"`)
+	s.NotContains(page.JSON, `"href":"/admin/users"`, "the sidebar and the stats hide what they may not open")
 	forbidden, _ := newEmployee.get("/admin/users")
 	forbidden.AssertStatus(403)
 
 	bd := s.signedIn("bd@example.com")
 	list, body := bd.get("/admin/users")
 	list.AssertStatus(200)
-	s.Contains(body, `data-testid="id-link"`)
-	s.NotContains(body, `data-testid="edit-link"`, "no Edit link without users.manage")
+	listPage := inertia(s.T(), body)
+	s.Equal("admin/users/UsersIndexPage", listPage.Component)
+	s.Contains(listPage.JSON, `"email":"target@example.com"`)
+	s.NotContains(listPage.permissions(), "users.manage", "no Edit link without users.manage")
 	show, _ := bd.get(userPage)
 	show.AssertStatus(200)
 	edit, _ := bd.get(userPage + "/edit")
@@ -105,11 +109,14 @@ func (s *AdminTestSuite) TestAnAdminEditsAUserButCannotAssignRoles() {
 
 	b := s.signedIn("admin@example.com")
 	_, form := b.get(editPage)
-	s.NotContains(form, `data-testid="role-fieldset"`, "only roles.assign sees the role section")
-	bad, body := b.post("/admin/users/"+strconv.Itoa(int(target.ID)), url.Values{"name": {""}, "email": {"not-an-email"}})
-	bad.AssertStatus(422)
-	s.Contains(body, `data-testid="error-name"`)
-	s.Contains(body, `data-testid="error-email"`)
+	s.NotContains(inertia(s.T(), form).permissions(), "roles.assign", "only roles.assign sees the role section")
+	bad, _ := b.post("/admin/users/"+strconv.Itoa(int(target.ID)), url.Values{"name": {""}, "email": {"not-an-email"}})
+	bad.AssertStatus(303)
+	s.Equal(editPage, location(bad), "back to the form, with the errors in the session")
+	_, again := b.get(editPage)
+	errors := inertia(s.T(), again).Props["errors"].(map[string]any)
+	s.Contains(errors, "name")
+	s.Contains(errors, "email")
 
 	_, _ = b.get(editPage)
 	saved, _ := b.post("/admin/users/"+strconv.Itoa(int(target.ID)), url.Values{"name": {"Renamed"}, "email": {"target@example.com"}, "role": {"developer"}})
@@ -130,7 +137,7 @@ func (s *AdminTestSuite) TestADeveloperAssignsRolesAndExceptionsButNeverRolesSta
 
 	b := s.signedIn("dev@example.com")
 	_, form := b.get("/admin/users/" + id + "/edit")
-	s.Contains(form, `data-testid="role-fieldset"`)
+	s.Contains(inertia(s.T(), form).permissions(), "roles.assign")
 	saved, _ := b.post("/admin/users/"+id, url.Values{"name": {"Target"}, "email": {"target@example.com"},
 		"role": {"employee"}, "exceptions[]": {"users.manage"}})
 	s.Equal("/admin/users/"+id+"?saved=user", location(saved))
@@ -142,10 +149,12 @@ func (s *AdminTestSuite) TestADeveloperAssignsRolesAndExceptionsButNeverRolesSta
 	s.Error(rolepermission.SetExceptions(target.ID, []string{"roles.assign"}), "roles.* never comes as an exception")
 	s.False(rolepermission.HasPermission(target.ID, "roles.assign"))
 
-	_, _ = b.get("/admin/users/" + strconv.Itoa(int(developer.ID)) + "/edit")
-	last, body := b.post("/admin/users/"+strconv.Itoa(int(developer.ID)), url.Values{"name": {"Dev"}, "email": {"dev@example.com"}, "role": {"admin"}})
-	last.AssertStatus(422)
-	s.Contains(body, `data-testid="error-role"`, "the last developer cannot be demoted")
+	ownEdit := "/admin/users/" + strconv.Itoa(int(developer.ID)) + "/edit"
+	_, _ = b.get(ownEdit)
+	last, _ := b.post("/admin/users/"+strconv.Itoa(int(developer.ID)), url.Values{"name": {"Dev"}, "email": {"dev@example.com"}, "role": {"admin"}})
+	last.AssertStatus(303)
+	_, again := b.get(ownEdit)
+	s.Contains(inertia(s.T(), again).Props["errors"], "role", "the last developer cannot be demoted")
 	s.Equal("developer", rolepermission.RoleSlug(developer.ID))
 }
 
@@ -157,9 +166,9 @@ func (s *AdminTestSuite) TestTheRolesPanelAndTheSyncButton() {
 		response.AssertStatus(200)
 	}
 	_, overview := b.get("/admin/role-permissions")
-	s.Regexp(`data-testid="role-count">\s*5\s*<`, overview)
+	s.EqualValues(5, inertia(s.T(), overview).Props["role_count"])
 	_, links := b.get("/admin/role-permissions/links")
-	s.Contains(links, "GET /admin/users/{id}/edit")
+	s.Contains(inertia(s.T(), links).JSON, "GET /admin/users/{id}/edit")
 	for _, route := range rolepermission.Unmapped() {
 		// The audit test registers one undeclared route on purpose (routes cannot be removed again).
 		s.Equal("GET /admin/undeclared-test-route", route, "every real admin route has a permission")

@@ -1,5 +1,5 @@
 <!-- nav:start -->
-**Tutorial 23 of 33** | [Index](00-index.md) | [Previous: 22 Roles and permissions](22-roles-and-permissions.md) | [Next: 24 Activity log](24-activity-log.md)
+**Tutorial 23 of 34** | [Index](00-index.md) | [Previous: 22 Roles and permissions](22-roles-and-permissions.md) | [Next: 24 Activity log](24-activity-log.md)
 
 <details><summary>Jump to any tutorial</summary>
 
@@ -37,13 +37,15 @@
 31. [Queue monitor](31-queue-monitor.md)  
 32. [Contact form](32-contact-form.md)  
 33. [Sign in with Google](33-sign-in-with-google.md)  
+34. [The admin with Inertia, React and shadcn/ui](34-inertia-admin.md)  
 
 </details>
 <!-- nav:end -->
 
 # 23. The admin area
 
-- **Shell:** `admin::header` / `admin::footer`: sidebar, breadcrumb, title, status banner.
+- **Shell:** `resources/js/layouts/AdminLayout.tsx` (Inertia + React + shadcn/ui): sidebar, breadcrumb, theme
+  button, user menu, status banner. Tutorial [34](34-inertia-admin.md) explains the Inertia side.
 - **Sidebar:** built from every module's `AdminMenu()`; a link shows only to people who hold its permission.
 - **Dashboard** (`/admin`): users, verified emails, staff, waiting and failed jobs; a card links only where you may go.
 - **Users** (`/admin/users`): search, ID first, show, edit name and email (`users.manage`); with `roles.assign` also the
@@ -55,18 +57,12 @@
 
 ```go
 func AdminIndex(ctx http.Context) http.Response {
-	return adminlayout.View(ctx, "shop::admin-index", "Products", []adminlayout.Crumb{{Label: "Products"}}, map[string]any{
-		"products": products,
-	})
+	return adminlayout.Page(ctx, "admin/products/ProductsIndexPage", "Products",
+		[]adminlayout.Crumb{{Label: "Products"}}, map[string]any{"products": productRows(products)})
 }
 ```
 
-```html
-{{ define "shop::admin-index" }}{{ template "admin::header" . }}
-  {{ template "admin::card-start" . }} <table>...</table> {{ template "admin::card-end" . }}
-{{ template "admin::footer" . }}{{ end }}
-```
-
+The React page is `resources/js/pages/admin/products/ProductsIndexPage.tsx`; forms use the floating-label fields.
 Lists start with the ID as a link; feedback comes back as `?saved=...` or `?error=...`; every change writes an activity
 entry ([24](24-activity-log.md)).
 

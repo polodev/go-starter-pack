@@ -29,8 +29,8 @@ var (
 )
 
 type queueCount struct {
-	Queue string `gorm:"column:queue"`
-	Total int64  `gorm:"column:total"`
+	Queue string `gorm:"column:queue" json:"queue"`
+	Total int64  `gorm:"column:total" json:"total"`
 }
 
 // Overview is GET /admin/queue-watcher: what waits, what runs, what failed, and the newest runs.
@@ -50,9 +50,12 @@ func Overview(ctx http.Context) http.Response {
 	_ = facades.DB().Table("jobs").Select("queue, count(*) as total").GroupBy("queue").OrderBy("queue").Get(&queues)
 	var recent []models.QueueJob
 	_ = facades.Orm().Query().OrderBy("id", "desc").Limit(10).Find(&recent)
-	return adminlayout.View(ctx, "queue-watcher::overview", "Queue monitor", []adminlayout.Crumb{{Label: "Queue monitor"}},
-		map[string]any{"counts": counts, "history": history, "statuses": models.Statuses, "queues": queues, "recent": recent,
-			"connection": facades.Config().GetString("queue.default")})
+	if queues == nil {
+		queues = []queueCount{}
+	}
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueueOverviewPage", "Queue monitor", []adminlayout.Crumb{{Label: "Queue monitor"}},
+		map[string]any{"tab": "overview", "counts": counts, "history": history, "statuses": models.Statuses, "queues": queues,
+			"recent": runRows(recent), "connection": facades.Config().GetString("queue.default")})
 }
 
 // History is GET /admin/queue-watcher/jobs: every tracked run, newest first, by ?status= and ?q= (job name).
@@ -69,9 +72,9 @@ func History(ctx http.Context) http.Response {
 	var total int64
 	page := adminlayout.PageParam(ctx)
 	_ = query.Paginate(page, perPage, &runs, &total)
-	return adminlayout.View(ctx, "queue-watcher::history", "Job history", []adminlayout.Crumb{crumbQueue, {Label: "Job history"}},
-		withPages(map[string]any{"runs": runs, "filters": filters, "statuses": models.Statuses, "total": total,
-			"retentionDays": RetentionDays()}, page, total))
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueueHistoryPage", "Job history", []adminlayout.Crumb{crumbQueue, {Label: "Job history"}},
+		map[string]any{"tab": "jobs", "runs": runRows(runs), "filters": filters, "statuses": models.Statuses,
+			"retention_days": RetentionDays(), "pagination": adminlayout.Paginate(page, perPage, total)})
 }
 
 // HistoryShow is GET /admin/queue-watcher/jobs/{id}.
@@ -81,8 +84,8 @@ func HistoryShow(ctx http.Context) http.Response {
 		return adminlayout.NotFound(ctx)
 	}
 	id := strconv.Itoa(int(run.ID))
-	return adminlayout.View(ctx, "queue-watcher::history-show", "Job run "+id, []adminlayout.Crumb{crumbQueue, crumbHistory, {Label: id}},
-		map[string]any{"run": run})
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueueRunShowPage", "Job run "+id, []adminlayout.Crumb{crumbQueue, crumbHistory, {Label: id}},
+		map[string]any{"run": toRunRow(run)})
 }
 
 // HistoryDelete is POST /admin/queue-watcher/jobs/{id}/delete (queue.manage).
@@ -130,12 +133,12 @@ func Pending(ctx http.Context) http.Response {
 	page := adminlayout.PageParam(ctx)
 	_ = query.Paginate(page, perPage, &jobs, &total)
 	now := time.Now().UTC()
-	rows := make([]map[string]any, 0, len(jobs))
+	rows := make([]pendingRow, 0, len(jobs))
 	for _, job := range jobs {
-		rows = append(rows, map[string]any{"job": job, "payload": ReadPayload(job.Payload), "state": job.State(now)})
+		rows = append(rows, toPendingRow(job, now))
 	}
-	return adminlayout.View(ctx, "queue-watcher::pending", "Pending jobs", []adminlayout.Crumb{crumbQueue, {Label: "Pending jobs"}},
-		withPages(map[string]any{"rows": rows, "queue": queueName, "total": total}, page, total))
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueuePendingPage", "Pending jobs", []adminlayout.Crumb{crumbQueue, {Label: "Pending jobs"}},
+		map[string]any{"tab": "pending", "rows": rows, "queue": queueName, "pagination": adminlayout.Paginate(page, perPage, total)})
 }
 
 // PendingShow is GET /admin/queue-watcher/pending/{id}.
@@ -145,8 +148,8 @@ func PendingShow(ctx http.Context) http.Response {
 		return adminlayout.NotFound(ctx)
 	}
 	id := strconv.Itoa(int(job.ID))
-	return adminlayout.View(ctx, "queue-watcher::pending-show", "Pending job "+id, []adminlayout.Crumb{crumbQueue, crumbPending, {Label: id}},
-		map[string]any{"job": job, "payload": ReadPayload(job.Payload), "state": job.State(time.Now().UTC())})
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueuePendingShowPage", "Pending job "+id, []adminlayout.Crumb{crumbQueue, crumbPending, {Label: id}},
+		map[string]any{"job": toPendingRow(job, time.Now().UTC())})
 }
 
 // PendingDelete is POST /admin/queue-watcher/pending/{id}/delete (queue.manage). A job a worker is running is
@@ -177,12 +180,12 @@ func Failed(ctx http.Context) http.Response {
 	var total int64
 	page := adminlayout.PageParam(ctx)
 	_ = query.Paginate(page, perPage, &jobs, &total)
-	rows := make([]map[string]any, 0, len(jobs))
+	rows := make([]failedRow, 0, len(jobs))
 	for _, job := range jobs {
-		rows = append(rows, map[string]any{"job": job, "payload": ReadPayload(job.Payload), "error": firstLine(job.Exception)})
+		rows = append(rows, toFailedRow(job, false))
 	}
-	return adminlayout.View(ctx, "queue-watcher::failed", "Failed jobs", []adminlayout.Crumb{crumbQueue, {Label: "Failed jobs"}},
-		withPages(map[string]any{"rows": rows, "queue": queueName, "total": total}, page, total))
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueueFailedPage", "Failed jobs", []adminlayout.Crumb{crumbQueue, {Label: "Failed jobs"}},
+		map[string]any{"tab": "failed", "rows": rows, "queue": queueName, "pagination": adminlayout.Paginate(page, perPage, total)})
 }
 
 // FailedShow is GET /admin/queue-watcher/failed/{id}: the whole error and the payload.
@@ -192,8 +195,8 @@ func FailedShow(ctx http.Context) http.Response {
 		return adminlayout.NotFound(ctx)
 	}
 	id := strconv.Itoa(int(job.ID))
-	return adminlayout.View(ctx, "queue-watcher::failed-show", "Failed job "+id, []adminlayout.Crumb{crumbQueue, crumbFailed, {Label: id}},
-		map[string]any{"job": job, "payload": ReadPayload(job.Payload)})
+	return adminlayout.Page(ctx, "admin/queue-watcher/QueueFailedShowPage", "Failed job "+id, []adminlayout.Crumb{crumbQueue, crumbFailed, {Label: id}},
+		map[string]any{"job": toFailedRow(job, true)})
 }
 
 // FailedRetry is POST /admin/queue-watcher/failed/{id}/retry (queue.manage): Goravel's queue:retry for one job. The
@@ -302,13 +305,84 @@ func logChange(ctx http.Context, subjectType string, subjectID uint, event, desc
 	entry.LogQuietly(description)
 }
 
-func withPages(values map[string]any, page int, total int64) map[string]any {
-	pages := int((total + perPage - 1) / perPage)
-	values["page"], values["prev"], values["next"] = page, page-1, 0
-	if page < pages {
-		values["next"] = page + 1
+const stamp = "2006-01-02 15:04:05"
+
+func timeText(value *time.Time) string {
+	if value == nil {
+		return ""
 	}
-	return values
+	return value.Format(stamp)
+}
+
+// runRow is one tracked job run (queue_jobs) for the admin screens.
+type runRow struct {
+	ID         uint   `json:"id"`
+	JobClass   string `json:"job_class"`
+	Status     string `json:"status"`
+	Connection string `json:"connection"`
+	StartedAt  string `json:"started_at"`
+	FinishedAt string `json:"finished_at"`
+	Duration   string `json:"duration"`
+	Error      string `json:"error"`
+	JobID      string `json:"job_id"`
+}
+
+func toRunRow(run models.QueueJob) runRow {
+	return runRow{ID: run.ID, JobClass: valueOf(run.JobClass), Status: run.Status, Connection: valueOf(run.Connection),
+		StartedAt: timeText(run.StartedAt), FinishedAt: timeText(run.FinishedAt), Duration: run.Duration(),
+		Error: valueOf(run.ExceptionMessage), JobID: run.JobID}
+}
+
+func runRows(runs []models.QueueJob) []runRow {
+	rows := make([]runRow, 0, len(runs))
+	for _, run := range runs {
+		rows = append(rows, toRunRow(run))
+	}
+	return rows
+}
+
+// pendingRow is a job still in the jobs table. Arguments are already hidden for HiddenArgumentJobs.
+type pendingRow struct {
+	ID          uint   `json:"id"`
+	Job         string `json:"job"`
+	Queue       string `json:"queue"`
+	State       string `json:"state"`
+	Attempts    int    `json:"attempts"`
+	AvailableAt string `json:"available_at"`
+	QueuedAt    string `json:"queued_at"`
+	UUID        string `json:"uuid"`
+	ChainLength int    `json:"chain_length"`
+	Arguments   string `json:"arguments"`
+}
+
+func toPendingRow(job models.PendingJob, now time.Time) pendingRow {
+	payload := ReadPayload(job.Payload)
+	return pendingRow{ID: job.ID, Job: payload.Signature, Queue: job.Queue, State: job.State(now), Attempts: job.Attempts,
+		AvailableAt: job.AvailableAt.Format(stamp), QueuedAt: job.CreatedAt.Format(stamp), UUID: payload.UUID,
+		ChainLength: payload.ChainLength, Arguments: payload.Arguments}
+}
+
+// failedRow is a failed job; the whole exception and the arguments only on its show page.
+type failedRow struct {
+	ID         uint   `json:"id"`
+	Job        string `json:"job"`
+	Queue      string `json:"queue"`
+	Connection string `json:"connection"`
+	FailedAt   string `json:"failed_at"`
+	Error      string `json:"error"`
+	UUID       string `json:"uuid"`
+	Exception  string `json:"exception,omitempty"`
+	Arguments  string `json:"arguments,omitempty"`
+}
+
+func toFailedRow(job models.FailedJob, full bool) failedRow {
+	payload := ReadPayload(job.Payload)
+	row := failedRow{ID: job.ID, Job: payload.Signature, Queue: job.Queue, Connection: job.Connection,
+		FailedAt: job.FailedAt.Format(stamp), Error: firstLine(job.Exception), UUID: job.UUID}
+	if full {
+		row.Exception, row.Arguments = job.Exception, payload.Arguments
+	}
+	return row
 }
 
 func firstLine(text string) string {

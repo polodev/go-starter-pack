@@ -1,0 +1,1 @@
+import{j as e}from"./app-1j7wQE3c.js";function t(){let{shell:t}=e().props;return e=>t.permissions.includes(e)}export{t};

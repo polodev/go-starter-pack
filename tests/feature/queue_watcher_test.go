@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -132,11 +131,10 @@ func (s *QueueWatcherTestSuite) TestOnlyPeopleWithQueueViewSeeTheMonitorAndOnlyQ
 	for _, path := range []string{"/admin/queue-watcher", "/admin/queue-watcher/jobs", "/admin/queue-watcher/pending", "/admin/queue-watcher/failed"} {
 		response, body := employee.get(path)
 		response.AssertStatus(200)
-		s.NotContains(body, "data-testid=\"retry-all-button\"")
-		s.NotContains(body, "data-testid=\"purge-button\"")
+		s.NotContains(inertia(s.T(), body).permissions(), "queue.manage", "no retry or purge buttons")
 	}
 	_, dashboard := employee.get("/admin")
-	s.Contains(dashboard, `href="/admin/queue-watcher"`, "the sidebar links the monitor")
+	s.Contains(inertia(s.T(), dashboard).JSON, `"href":"/admin/queue-watcher"`, "the sidebar links the monitor")
 
 	s.run(&watchedFailingJob{}, "watch-fail", 1, 1)
 	var failed models.FailedJob
@@ -155,15 +153,16 @@ func (s *QueueWatcherTestSuite) TestAFailedJobIsShownRetriedAndLoggedByAnAdmin()
 
 	response, body := admin.get("/admin/queue-watcher/failed")
 	response.AssertStatus(200)
-	s.Contains(body, `data-testid="failed-row"`)
+	s.Len(inertia(s.T(), body).Props["rows"], 1)
 	s.Contains(body, "test_watched_failing_job")
 	s.Contains(body, "the payment provider timed out")
 
 	id := strconv.Itoa(int(failed.ID))
 	response, body = admin.get("/admin/queue-watcher/failed/" + id)
 	response.AssertStatus(200)
-	s.Contains(body, `data-testid="failed-error"`)
-	s.Contains(body, `data-testid="retry-button"`)
+	failedPage := inertia(s.T(), body)
+	s.Contains(failedPage.JSON, "the payment provider timed out")
+	s.Contains(failedPage.permissions(), "queue.manage", "the admin sees the retry button")
 	s.Contains(body, `Dashboard`)
 
 	response, _ = admin.postWithToken("/admin/queue-watcher/failed/"+id+"/retry", url.Values{}, "")
@@ -240,15 +239,16 @@ func (s *QueueWatcherTestSuite) TestPendingJobsAreListedAndDeletableButMailArgum
 	admin := s.signedInAs("admin")
 	response, body := admin.get("/admin/queue-watcher")
 	response.AssertStatus(200)
-	s.Contains(body, `data-testid="count-delayed">1<`)
-	s.Contains(body, `data-testid="count-waiting">1<`)
+	overview := inertia(s.T(), body).JSON
+	s.Contains(overview, `"delayed":1`)
+	s.Contains(overview, `"waiting":1`)
 
 	_, body = admin.get("/admin/queue-watcher/pending")
 	s.Contains(body, "test_watched_job")
 	s.Contains(body, "goravel_send_mail_job")
 
 	_, body = admin.get("/admin/queue-watcher/pending/" + strconv.Itoa(int(delayed.ID)))
-	s.Contains(body, `data-testid="show-state">delayed<`)
+	s.Contains(inertia(s.T(), body).JSON, `"state":"delayed"`)
 	s.Contains(body, "order-42", "ordinary arguments are shown")
 
 	_, body = admin.get("/admin/queue-watcher/pending/" + strconv.Itoa(int(mail.ID)))
@@ -287,7 +287,7 @@ func (s *QueueWatcherTestSuite) TestUnfinishedRunsBecomeStaleAndOldHistoryIsPurg
 
 	admin := s.signedInAs("admin")
 	_, body := admin.get("/admin/queue-watcher/jobs?status=running")
-	s.Equal(2, strings.Count(body, `data-testid="run-row"`))
+	s.Len(inertia(s.T(), body).Props["runs"], 2)
 
 	response, _ := admin.post("/admin/queue-watcher/jobs/mark-stale", url.Values{})
 	s.Equal("/admin/queue-watcher/jobs?saved=marked-stale", location(response))

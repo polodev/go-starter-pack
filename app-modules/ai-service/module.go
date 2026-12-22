@@ -20,8 +20,7 @@ import (
 // Module registers the AI API logs table, its screens and the purge command.
 type Module struct{}
 
-func (m *Module) Name() string      { return "ai-service" }
-func (m *Module) ViewsPath() string { return "app-modules/ai-service/resources/views" }
+func (m *Module) Name() string { return "ai-service" }
 
 func (m *Module) Migrations() []schema.Migration {
 	return []schema.Migration{
@@ -39,7 +38,7 @@ func (m *Module) Schedule() []contractsschedule.Event {
 }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
-	return []modular.MenuItem{{Section: "System", Label: "AI API logs", Href: "/admin/ai-api-logs", Permission: "ai_api_logs.view", Icon: "✦", Order: 2}}
+	return []modular.MenuItem{{Section: "System", Label: "AI API logs", Href: "/admin/ai-api-logs", Permission: "ai_api_logs.view", Icon: "sparkles", Order: 2}}
 }
 
 func (m *Module) Routes() {

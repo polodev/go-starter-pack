@@ -1,5 +1,5 @@
 <!-- nav:start -->
-**Tutorial 29 of 33** | [Index](00-index.md) | [Previous: 28 AI service](28-ai-service.md) | [Next: 30 Security headers](30-security-headers.md)
+**Tutorial 29 of 34** | [Index](00-index.md) | [Previous: 28 AI service](28-ai-service.md) | [Next: 30 Security headers](30-security-headers.md)
 
 <details><summary>Jump to any tutorial</summary>
 
@@ -37,6 +37,7 @@
 31. [Queue monitor](31-queue-monitor.md)  
 32. [Contact form](32-contact-form.md)  
 33. [Sign in with Google](33-sign-in-with-google.md)  
+34. [The admin with Inertia, React and shadcn/ui](34-inertia-admin.md)  
 
 </details>
 <!-- nav:end -->

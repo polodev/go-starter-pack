@@ -1,5 +1,5 @@
 <!-- nav:start -->
-**Tutorial 2 of 33** | [Index](00-index.md) | [Previous: 1 Introduction](01-introduction.md) | [Next: 3 Go essentials for Laravel developers](03-go-essentials.md)
+**Tutorial 2 of 34** | [Index](00-index.md) | [Previous: 1 Introduction](01-introduction.md) | [Next: 3 Go essentials for Laravel developers](03-go-essentials.md)
 
 <details><summary>Jump to any tutorial</summary>
 
@@ -37,6 +37,7 @@
 31. [Queue monitor](31-queue-monitor.md)  
 32. [Contact form](32-contact-form.md)  
 33. [Sign in with Google](33-sign-in-with-google.md)  
+34. [The admin with Inertia, React and shadcn/ui](34-inertia-admin.md)  
 
 </details>
 <!-- nav:end -->

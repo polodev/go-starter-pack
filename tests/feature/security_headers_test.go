@@ -107,9 +107,11 @@ func (s *SecurityHeadersTestSuite) TestNoPageHasInlineScriptsOrInlineEventHandle
 func (s *SecurityHeadersTestSuite) assertNoInlineCode(b *browser, uri string) {
 	response, body := b.get(uri)
 	response.AssertStatus(200)
+	// An admin page's Inertia page object is JSON data (type="application/json"): the browser never runs it.
+	body = inertiaData.ReplaceAllString(body, "")
 	s.NotRegexp(inlineScript, body, "%s has an inline script", uri)
 	s.NotRegexp(scriptWithoutSrc, body, "%s has a script without src", uri)
 	s.NotRegexp(inlineEventHandler, body, "%s has an inline event handler", uri)
-	s.NotRegexp(inlineStyle, body, "%s has an inline style (the policy allows styles from this site only)", uri)
+	s.NotRegexp(inlineStyle, body, "%s has an inline style (keep styles in the stylesheets; only React components may set them at runtime)", uri)
 	s.Contains(body, `<script src="/public/js/theme.js"></script>`, uri)
 }

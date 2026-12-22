@@ -152,7 +152,7 @@ func (s *MediaTestSuite) TestPrivateFilesAreOnlyForStaffWithMediaView() {
 	bd := s.signedIn("bd@example.com")
 	_, list := bd.get("/admin/media")
 	s.Contains(list, "contract.pdf")
-	s.NotContains(list, `data-testid="delete-media"`, "view only")
+	s.NotContains(inertia(s.T(), list).permissions(), "media.manage", "view only: no delete buttons")
 	refused, _ := bd.post("/admin/media/"+strconv.Itoa(int(item.ID))+"/delete", nil)
 	refused.AssertStatus(403)
 

@@ -26,7 +26,7 @@ func (m *Module) Migrations() []schema.Migration {
 }
 
 func (m *Module) AdminMenu() []modular.MenuItem {
-	return []modular.MenuItem{{Section: "Content", Label: "Contact messages", Href: "/admin/contacts", Permission: "contacts.view", Icon: "✉", Order: 3}}
+	return []modular.MenuItem{{Section: "Content", Label: "Contact messages", Href: "/admin/contacts", Permission: "contacts.view", Icon: "mail", Order: 3}}
 }
 
 func (m *Module) Routes() {

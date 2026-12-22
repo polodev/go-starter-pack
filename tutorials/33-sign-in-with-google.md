@@ -1,5 +1,5 @@
 <!-- nav:start -->
-**Tutorial 33 of 33** | [Index](00-index.md) | [Previous: 32 Contact form](32-contact-form.md) | Next: none
+**Tutorial 33 of 34** | [Index](00-index.md) | [Previous: 32 Contact form](32-contact-form.md) | [Next: 34 The admin with Inertia](34-inertia-admin.md)
 
 <details><summary>Jump to any tutorial</summary>
 
@@ -113,5 +113,5 @@ accepts mobile client ids from `GOOGLE_CLIENT_IDS`.
 
 <!-- foot:start -->
 ---
-[Previous: 32 Contact form](32-contact-form.md) | [Index](00-index.md) | Next: none
+[Previous: 32 Contact form](32-contact-form.md) | [Index](00-index.md) | [Next: 34 The admin with Inertia](34-inertia-admin.md)
 <!-- foot:end -->

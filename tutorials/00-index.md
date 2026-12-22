@@ -39,3 +39,4 @@ Start here. Every page has an **Index** link at the top and bottom, plus Previou
 | 31 | [Queue monitor](31-queue-monitor.md) | Every job run recorded; pending and failed jobs; retry and delete in the admin |
 | 32 | [Contact form](32-contact-form.md) | A public form done properly: CSRF, honeypot, rate limit, validation, both languages, inbox |
 | 33 | [Sign in with Google](33-sign-in-with-google.md) | Socialite's Google driver in Go: state, PKCE, account linking, the API for mobile apps |
+| 34 | [The admin with Inertia, React and shadcn/ui](34-inertia-admin.md) | Inertia::render in Go, React pages, shadcn, floating-label forms; public pages stay templates |

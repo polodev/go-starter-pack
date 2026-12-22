@@ -11,4 +11,10 @@ dashboard, the user screens and the roles and permissions panel.
 | `GET /admin/role-permissions[/roles,/roles/{slug},/permissions,/matrix,/users,/links]` | `roles.view` |
 | `POST /admin/role-permissions/sync` | `roles.sync` |
 
-Other modules render admin pages with `adminlayout.View(ctx, "module::view", title, crumbs, values)`.
+Admin screens are Inertia pages (React, shadcn/ui; tutorial 34). Other modules render theirs with
+`adminlayout.Page(ctx, "admin/<area>/<Name>Page", title, crumbs, props)`; validation failures answer
+`adminlayout.BackWithErrors(ctx, formURL, errors)`. Forms use the floating-label fields in
+`resources/js/components/admin/FloatingField.tsx`.
+
+`DemoUserSeeder` (local only): `go run . artisan db:seed --seeder=DemoUserSeeder` creates demo@starter.com with the
+password `secret` and the developer role.

@@ -30,22 +30,32 @@ func UsersIndex(ctx http.Context) http.Response {
 	var total int64
 	page := PageParam(ctx)
 	_ = query.Paginate(page, usersPerPage, &users, &total)
-	roles := map[uint]string{}
+	rows := make([]userRow, 0, len(users))
 	for _, user := range users {
-		roles[user.ID] = rolepermission.RoleSlug(user.ID)
+		rows = append(rows, toUserRow(user))
 	}
-	pages := int((total + usersPerPage - 1) / usersPerPage)
-	return View(ctx, "admin::users-index", "Users", []Crumb{{Label: "Users"}}, map[string]any{
-		"users": users, "roles": roles, "q": search, "total": total, "page": page, "pages": pages,
-		"prev": page - 1, "next": nextPage(page, pages),
+	return Page(ctx, "admin/users/UsersIndexPage", "Users", []Crumb{{Label: "Users"}}, map[string]any{
+		"users": rows, "q": search, "pagination": Paginate(page, usersPerPage, total),
 	})
 }
 
-func nextPage(page, pages int) int {
-	if page < pages {
-		return page + 1
+// userRow is what the user screens send to the browser: never the password hash or remember token.
+type userRow struct {
+	ID        uint   `json:"id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	Verified  bool   `json:"verified"`
+	Role      string `json:"role"`
+	CreatedAt string `json:"created_at"`
+}
+
+func toUserRow(user models.User) userRow {
+	created := ""
+	if user.CreatedAt != nil {
+		created = user.CreatedAt.ToDateTimeString()
 	}
-	return 0
+	return userRow{ID: user.ID, Name: user.Name, Email: user.Email, Verified: user.EmailVerifiedAt != nil,
+		Role: rolepermission.RoleSlug(user.ID), CreatedAt: created}
 }
 
 func findUser(ctx http.Context) (models.User, bool) {
@@ -72,33 +82,41 @@ func UserShow(ctx http.Context) http.Response {
 	if !ok {
 		return NotFound(ctx)
 	}
-	return View(ctx, "admin::user-show", user.Name, []Crumb{{Label: "Users", Href: "/admin/users"}, {Label: user.Name}},
-		map[string]any{"account": user, "role": rolepermission.RoleSlug(user.ID), "exceptions": exceptionKeys(user.ID)})
+	return Page(ctx, "admin/users/UserShowPage", user.Name, []Crumb{{Label: "Users", Href: "/admin/users"}, {Label: user.Name}},
+		map[string]any{"account": toUserRow(user), "exceptions": nonNil(exceptionKeys(user.ID))})
 }
 
-func editData(ctx http.Context, user models.User, values map[string]any) map[string]any {
+type choice struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+func nonNil(keys []string) []string {
+	if keys == nil {
+		return []string{}
+	}
+	return keys
+}
+
+func editData(user models.User) map[string]any {
 	var roles []rpmodels.Role
 	_ = facades.Orm().Query().Where("is_active", true).OrderBy("rank").Find(&roles)
 	var permissions []rpmodels.Permission
 	_ = facades.Orm().Query().Where("is_active", true).OrderBy("id").Find(&permissions)
-	assignable := []rpmodels.Permission{}
+	assignable := []choice{}
 	for _, permission := range permissions {
 		if !strings.HasPrefix(permission.Key, "roles.") {
-			assignable = append(assignable, permission)
+			assignable = append(assignable, choice{Value: permission.Key, Label: permission.Name})
 		}
 	}
-	selected := map[string]bool{}
-	for _, key := range exceptionKeys(user.ID) {
-		selected[key] = true
+	roleChoices := []choice{}
+	for _, role := range roles {
+		roleChoices = append(roleChoices, choice{Value: role.Slug, Label: role.Name})
 	}
-	data := map[string]any{
-		"account": user, "name": user.Name, "email": user.Email, "roleList": roles, "role": rolepermission.RoleSlug(user.ID),
-		"permissionList": assignable, "selected": selected,
+	return map[string]any{
+		"account": toUserRow(user), "roles": roleChoices, "permissions_list": assignable,
+		"exceptions": nonNil(exceptionKeys(user.ID)),
 	}
-	for key, value := range values {
-		data[key] = value
-	}
-	return data
 }
 
 // UserEdit is GET /admin/users/{id}/edit.
@@ -107,7 +125,7 @@ func UserEdit(ctx http.Context) http.Response {
 	if !ok {
 		return NotFound(ctx)
 	}
-	return View(ctx, "admin::user-edit", "Edit "+user.Name, editCrumbs(user), editData(ctx, user, nil))
+	return Page(ctx, "admin/users/UserEditPage", "Edit "+user.Name, editCrumbs(user), editData(user))
 }
 
 func editCrumbs(user models.User) []Crumb {
@@ -140,8 +158,7 @@ func UserUpdate(ctx http.Context) http.Response {
 		errors["role"] = "Keep at least one developer: this is the last one."
 	}
 	if len(errors) > 0 {
-		return ViewStatus(ctx, http.StatusUnprocessableEntity, "admin::user-edit", "Edit "+user.Name, editCrumbs(user),
-			editData(ctx, user, map[string]any{"name": name, "email": email, "errors": errors}))
+		return BackWithErrors(ctx, "/admin/users/"+strconv.Itoa(int(user.ID))+"/edit", errors)
 	}
 
 	before := map[string]any{"name": user.Name, "email": user.Email}

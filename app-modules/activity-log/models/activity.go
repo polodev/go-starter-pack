@@ -73,7 +73,7 @@ func text(value any) string {
 	return string(encoded)
 }
 
-// Value is a nullable column for templates ("" when NULL).
+// Value is a nullable column as text ("" when NULL).
 func Value(field *string) string {
 	if field == nil {
 		return ""

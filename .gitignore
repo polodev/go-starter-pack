@@ -12,3 +12,6 @@
 
 # Tailwind standalone CLI (download: https://github.com/tailwindlabs/tailwindcss/releases, v3.4)
 /tools
+
+# Node packages for the admin panel (npm install)
+/node_modules

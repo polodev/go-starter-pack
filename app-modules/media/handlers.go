@@ -2,6 +2,7 @@ package media
 
 import (
 	"errors"
+	adminlayout "goravel/app-modules/admin-layout"
 	"strconv"
 	"strings"
 
@@ -126,13 +127,26 @@ func AdminIndex(ctx http.Context) http.Response {
 	var total int64
 	page := pageParam(ctx)
 	_ = query.Paginate(page, 50, &items, &total)
-	urls := map[uint]string{}
+	rows := make([]mediaRow, 0, len(items))
 	for _, item := range items {
-		urls[item.ID] = URL(item)
+		rows = append(rows, mediaRow{ID: item.ID, FileName: item.FileName, Owner: item.ModelType + " #" + item.ModelID,
+			Collection: item.CollectionName, Mime: item.Mime(), KB: item.KB(), Public: item.IsPublic(), URL: URL(item)})
 	}
-	return adminView(ctx, "media::admin-index", "Media", map[string]any{
-		"items": items, "urls": urls, "total": total, "collection": ctx.Request().Query("collection"), "type": ctx.Request().Query("type"),
+	return adminlayout.Page(ctx, "admin/media/MediaIndexPage", "Media", []adminlayout.Crumb{{Label: "Media"}}, map[string]any{
+		"items": rows, "pagination": adminlayout.Paginate(page, 50, total),
 	})
+}
+
+// mediaRow is one file for the admin list: never the disk path.
+type mediaRow struct {
+	ID         uint   `json:"id"`
+	FileName   string `json:"file_name"`
+	Owner      string `json:"owner"`
+	Collection string `json:"collection"`
+	Mime       string `json:"mime"`
+	KB         uint64 `json:"kb"`
+	Public     bool   `json:"public"`
+	URL        string `json:"url"`
 }
 
 // AdminUpload is POST /admin/media: a file into the shared library (public or private as chosen).

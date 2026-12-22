@@ -26,6 +26,7 @@ import (
 	"github.com/goravel/framework/view"
 	"github.com/goravel/gemini"
 	"github.com/goravel/gin"
+	goravelinertia "github.com/goravel/inertia"
 	"github.com/goravel/minio"
 	"github.com/goravel/mysql"
 	"github.com/goravel/openai"
@@ -62,5 +63,7 @@ func Providers() []foundation.ServiceProvider {
 		&minio.ServiceProvider{},
 		&anthropic.ServiceProvider{},
 		&gemini.ServiceProvider{},
+		// Inertia (React + shadcn/ui) for the admin panel; configured in config/inertia.go.
+		&goravelinertia.ServiceProvider{},
 	}
 }

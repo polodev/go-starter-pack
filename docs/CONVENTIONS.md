@@ -66,16 +66,30 @@ Admin resources: `GET /admin/things` (list), `GET /admin/things/{id}` (show), `G
 - In Go: `rolepermission.HasPermission(user.ID, "things.manage")`; in templates: `{{ if call .can "things.manage" }}`;
   Goravel's `facades.Gate().WithContext(ctx).Allows("things.view", nil)` answers the same.
 
-## Admin screens
+## Admin screens (Inertia, React, shadcn/ui)
 
-- Render with `adminlayout.View(ctx, "module::view", title, crumbs, values)`; templates use
-  `{{ template "admin::header" . }}` and `{{ template "admin::footer" . }}`.
-- Breadcrumb always starts at Dashboard. Lists: ID first, as a link (`data-testid="id-link"`), Actions on the right with
-  Show and, if permitted, Edit. Show is read-only; Edit is a separate page.
+- Only the admin is Inertia. Public pages stay Go templates for search engines; never make a public page Inertia.
+- Render with `adminlayout.Page(ctx, "admin/<area>/<Name>Page", title, crumbs, props)`. The component is
+  `resources/js/pages/admin/<area>/<Name>Page.tsx`; its file name ends in `Page`. Props are explicit snake_case DTOs
+  (structs with json tags or small maps), never ORM models and never secrets. Times are formatted text.
+- The shell (sidebar, breadcrumb, user menu, status banner) is `resources/js/layouts/AdminLayout.tsx`, fed by the
+  `shell` prop. Buttons show by permission with `useCan()`; the server still checks every route.
+- Build pages from shadcn/ui (`resources/js/components/ui`) and the admin pieces in `resources/js/components/admin`
+  (PageHeader, SimpleTable, FilterBar, ListFooter, ConfirmAction, StatusBadge, DetailList, TabLinks).
+- Forms use floating labels (`FloatingInput`, `FloatingSelect`, `FloatingTextarea`): label 12px inside the outlined
+  44px box, value 15px, error under the box. No label above a box; no placeholder instead of a label.
+- Forms post with Inertia's `useForm`; the CSRF token goes in `X-CSRF-TOKEN` from the page's meta tag. On validation
+  errors answer `adminlayout.BackWithErrors(ctx, formURL, errors)` (303 back, errors flashed, shown as
+  `props.errors`). The admin route group runs Goravel Inertia's middleware for that and for version reloads.
+- Breadcrumb always starts at Dashboard. Lists: ID first, as a link, Actions on the right with Show and, if
+  permitted, Edit. Show is read-only; Edit is a separate page.
 - Feedback through `?saved=` / `?error=` (one banner, `data-testid="status"`); never free text in the URL.
-- Sidebar entries come from the module's `AdminMenu()`; a link shows only to people who hold its permission.
+- Sidebar entries come from the module's `AdminMenu()` (`Icon` is a lucide icon name); a link shows only to people
+  who hold its permission.
 - Every change writes an activity entry: `activity.In("users").CausedBy(id).PerformedOn("user", id).Event("updated")
   .Changes(before, after).LogQuietly("updated user")`. Never put secrets in an entry.
+- `public/build` is committed. Run `npm run build` after changing `resources/js` or `resources/css`, then restart.
+- Tests read the page object with `inertia(t, body)` (component, props, errors, permissions), not React markup.
 
 ## Public pages, templates and translations
 
@@ -106,7 +120,9 @@ Admin resources: `GET /admin/things` (list), `GET /admin/things/{id}` (show), `G
   a Content-Security-Policy that allows scripts only from this site, `X-Frame-Options: DENY`, `nosniff`, a strict
   referrer policy, and HSTS in production. So **no inline scripts and no `onclick=`**: JavaScript lives in
   `public/js/` and buttons get a `data-*` attribute (see `public/js/theme.js`). A new outside source goes into
-  `SECURITY_CONTENT_SECURITY_POLICY`, never by switching the policy off. The same goes for `style="..."`: use classes.
+  `SECURITY_CONTENT_SECURITY_POLICY`, never by switching the policy off. Templates keep styles in classes too
+  (no `style="..."`); the policy allows inline styles only because the admin's React components (Radix) set them at
+  runtime. Inertia's page object is a `type="application/json"` data block, which is not a script.
 
 ## JSON API
 

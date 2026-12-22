@@ -20,18 +20,49 @@ var pagesCrumb = adminlayout.Crumb{Label: "Pages", Href: "/admin/pages"}
 func AdminIndex(ctx http.Context) http.Response {
 	var list []models.Page
 	_ = facades.Orm().Query().OrderBy("sort_order").OrderBy("id").Find(&list)
-	titles := map[uint]string{}
-	languages := map[uint]string{}
+	rows := make([]pageRow, 0, len(list))
 	for _, page := range list {
-		titles[page.ID] = Load(page, "en").Title
 		names := []string{}
 		for locale := range translations(page.ID) {
 			names = append(names, locale)
 		}
-		languages[page.ID] = strings.Join(sortedLocales(names), ", ")
+		row := toRow(page)
+		row.Title = Load(page, "en").Title
+		row.Languages = strings.Join(sortedLocales(names), ", ")
+		rows = append(rows, row)
 	}
-	return adminlayout.View(ctx, "pages::admin-index", "Pages", []adminlayout.Crumb{{Label: "Pages"}},
-		map[string]any{"pages": list, "titles": titles, "languages": languages})
+	return adminlayout.Page(ctx, "admin/pages/PagesIndexPage", "Pages", []adminlayout.Crumb{{Label: "Pages"}},
+		map[string]any{"pages": rows})
+}
+
+type pageRow struct {
+	ID          uint   `json:"id"`
+	Slug        string `json:"slug"`
+	SortOrder   int    `json:"sort_order"`
+	IsPublished bool   `json:"is_published"`
+	Title       string `json:"title,omitempty"`
+	Languages   string `json:"languages,omitempty"`
+}
+
+func toRow(page models.Page) pageRow {
+	return pageRow{ID: page.ID, Slug: page.Slug, SortOrder: page.SortOrder, IsPublished: page.IsPublished}
+}
+
+type textRow struct {
+	Locale      string `json:"locale"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Body        string `json:"body"`
+}
+
+// textRows lists every language in web.Locales order (empty texts for languages without a translation).
+func textRows(texts map[string]Translation) []textRow {
+	rows := []textRow{}
+	for _, locale := range web.Locales {
+		text := texts[locale]
+		rows = append(rows, textRow{Locale: locale, Title: text.Title, Description: text.Description, Body: text.Body})
+	}
+	return rows
 }
 
 func sortedLocales(names []string) []string {
@@ -62,8 +93,15 @@ func AdminShow(ctx http.Context) http.Response {
 		return adminlayout.NotFound(ctx)
 	}
 	title := Load(page, "en").Title
-	return adminlayout.View(ctx, "pages::admin-show", title, []adminlayout.Crumb{pagesCrumb, {Label: title}},
-		map[string]any{"page": page, "texts": formTexts(page.ID)})
+	stored := formTexts(page.ID)
+	texts := []textRow{}
+	for _, row := range textRows(stored) {
+		if _, ok := stored[row.Locale]; ok {
+			texts = append(texts, row)
+		}
+	}
+	return adminlayout.Page(ctx, "admin/pages/PageShowPage", title, []adminlayout.Crumb{pagesCrumb, {Label: title}},
+		map[string]any{"page": toRow(page), "texts": texts})
 }
 
 // formTexts are the stored texts per language for the form.
@@ -75,14 +113,14 @@ func formTexts(pageID uint) map[string]Translation {
 	return texts
 }
 
-func formValues(page models.Page, texts map[string]Translation, errors map[string]string) map[string]any {
-	return map[string]any{"page": page, "texts": texts, "errors": errors, "locales": web.Locales}
+func formValues(page models.Page, texts map[string]Translation) map[string]any {
+	return map[string]any{"page": toRow(page), "texts": textRows(texts)}
 }
 
 // AdminCreate is GET /admin/pages/create.
 func AdminCreate(ctx http.Context) http.Response {
-	return adminlayout.View(ctx, "pages::admin-edit", "New page", []adminlayout.Crumb{pagesCrumb, {Label: "New"}},
-		formValues(models.Page{}, map[string]Translation{}, nil))
+	return adminlayout.Page(ctx, "admin/pages/PageFormPage", "New page", []adminlayout.Crumb{pagesCrumb, {Label: "New"}},
+		formValues(models.Page{}, map[string]Translation{}))
 }
 
 // AdminEdit is GET /admin/pages/{id}/edit.
@@ -92,9 +130,9 @@ func AdminEdit(ctx http.Context) http.Response {
 		return adminlayout.NotFound(ctx)
 	}
 	title := Load(page, "en").Title
-	return adminlayout.View(ctx, "pages::admin-edit", "Edit "+title,
+	return adminlayout.Page(ctx, "admin/pages/PageFormPage", "Edit "+title,
 		[]adminlayout.Crumb{pagesCrumb, {Label: title, Href: "/admin/pages/" + strconv.Itoa(int(page.ID))}, {Label: "Edit"}},
-		formValues(page, formTexts(page.ID), nil))
+		formValues(page, formTexts(page.ID)))
 }
 
 // AdminStore is POST /admin/pages (create) and AdminUpdate is POST /admin/pages/{id}.
@@ -135,8 +173,11 @@ func save(ctx http.Context, page models.Page) http.Response {
 		errors["en"] = "English needs a title and text; other languages are optional."
 	}
 	if len(errors) > 0 {
-		return adminlayout.ViewStatus(ctx, http.StatusUnprocessableEntity, "pages::admin-edit", "Edit page",
-			[]adminlayout.Crumb{pagesCrumb, {Label: "Edit"}}, formValues(page, texts, errors))
+		formURL := "/admin/pages/create"
+		if !isNew {
+			formURL = "/admin/pages/" + strconv.Itoa(int(page.ID)) + "/edit"
+		}
+		return adminlayout.BackWithErrors(ctx, formURL, errors)
 	}
 	if err := facades.Orm().Query().Save(&page); err != nil {
 		return ctx.Response().Redirect(http.StatusSeeOther, "/admin/pages?error=save")
